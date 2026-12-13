@@ -77,6 +77,13 @@
   .sd{border:0;background:transparent;color:#a7b0b9;display:flex;flex-direction:column;align-items:center;gap:4px;font:11px var(--ff);cursor:pointer;max-width:64px}
   .sd .dot.none{background:#3a434d;color:#a7b0b9}
   .wiz .hint{color:#a7b0b9}
+  .where{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .wo{border:2px solid #3a434d;background:transparent;color:#eef1f4;border-radius:16px;padding:16px 8px;font:600 15px var(--ff);cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px}
+  .wo .wi{font-size:34px;line-height:1}
+  .wo small{font-weight:400;color:#a7b0b9;font-size:12px}
+  .wo.on{border-color:#8fd3bf;background:rgba(143,211,191,.15)}
+  .feelsum{border:0;background:transparent;color:#a7b0b9;font:13px var(--ff);cursor:pointer;display:block;margin:0 auto 10px;text-align:center}
+  .feel{font-size:13px;margin:0 0 6px}
   /* progress */
   .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
   .tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px}
@@ -172,7 +179,7 @@
 
 <script>
 /* ===== Config ===== */
-const VERSION = "0.3 beta";
+const VERSION = "0.4 beta";
 const FEEDBACK_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeGbxYAHKDkD27WCWemCJt0ZBQKTZfSz5uq3YVYqDuP73hznA/viewform"; // ← paste your feedback form link here (e.g. a Google Form)
 // Pro waitlist form. Use a Google Form "pre-filled link" and put {variant}, {price} and {features}
 // where the answers go, e.g. ...viewform?usp=pp_url&entry.111={variant}&entry.222={price}&entry.333={features}
@@ -189,6 +196,14 @@ const PRO_FEATURES = [
   ["plans",   "🗺️", "Ready-made plans", "Templates for school drop-off, doctor visits, sleepovers and more"],
   ["remind",  "⏰", "Reminders", "A nudge to log during each outing"],
   ["kidmode", "🧒", "Kid mode", "Bigger faces and simpler words so kids can rate themselves"],
+];
+
+// "Where is the anxiety?" screen at the end of each outing (idea from a beta parent).
+const WHERE = [["body","🫀","In my body","Feelings"],["thoughts","💭","In my thoughts","Worries"]];
+const SENSATIONS = [
+  ["heart","💓","Racing heart"],["tummy","🤢","Tummy ache"],["breath","😮‍💨","Hard to breathe"],["shaky","🤲","Shaky"],
+  ["sweaty","💦","Sweaty"],["tense","😬","Tense muscles"],["head","🤕","Headache"],["hot","🥵","Hot or cold"],
+  ["dizzy","😵‍💫","Dizzy"],["throat","😶","Tight throat"],["teary","😢","Teary"],
 ];
 
 /* ===== Storage (this device only) ===== */
@@ -217,11 +232,22 @@ const color = n => `hsl(${Math.round(150 - n * 14.5)} 50% 48%)`;
 const newId = p => (p || "e") + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 function nowLocal(){ const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0,16); }
 const copySteps = () => settings.steps.map(s => ({...s}));
-const blank = () => ({ id:newId(), exposure:"", date:nowLocal(), steps:copySteps(), ratings:{}, notes:"", done:false, updatedAt:Date.now() });
+const blank = () => ({ id:newId(), exposure:"", date:nowLocal(), steps:copySteps(), ratings:{}, feel:{where:[], body:[], note:""}, notes:"", done:false, updatedAt:Date.now() });
 const stepsOf = e => (e.steps && e.steps.length) ? e.steps : DEFAULT_STEPS;
 const vals = e => stepsOf(e).map(s => e.ratings?.[s.id] ?? null);
 const hasRating = e => vals(e).some(v => v != null);
-const hasContent = e => hasRating(e) || (e.exposure||"").trim() || (e.notes||"").trim();
+const feelOf = e => Object.assign({where:[], body:[], note:""}, e.feel);
+const hasFeel = e => { const f = feelOf(e); return f.where.length > 0 || f.body.length > 0 || !!f.note.trim(); };
+const hasContent = e => hasRating(e) || (e.exposure||"").trim() || (e.notes||"").trim() || hasFeel(e);
+function feelText(e){ // e.g. "Body: Racing heart, Shaky · Thoughts"
+  const f = feelOf(e), out = [];
+  if (f.where.includes("body") || f.body.length){
+    const b = SENSATIONS.filter(x => f.body.includes(x[0])).map(x => x[2]).join(", ");
+    out.push("Body" + (b ? ": " + b : ""));
+  }
+  if (f.where.includes("thoughts")) out.push("Thoughts");
+  return out.join(" · ");
+}
 const peak = e => { const v = vals(e).filter(x => x != null); return v.length ? Math.max(...v) : null; };
 const endVal = e => { const v = vals(e); return v[v.length - 1]; };
 const fmtDay = d => new Date(d).toLocaleDateString(undefined, {month:"short", day:"numeric"});
@@ -247,7 +273,7 @@ function download(name, text, type){
 /* ===== Log: one question per screen ===== */
 const LEVELS = [[10,9,"MOST SCARED",5],[8,7,"VERY SCARED",4],[6,5,"SCARED",3],[4,3,"WORRIED",2],[2,1,"A LITTLE WORRIED",1],[0,0,"CALM",0]];
 let cur = null, step = 0;
-const nSteps = () => stepsOf(cur).length + 2;
+const nSteps = () => stepsOf(cur).length + 3; // name, ratings…, where, notes
 function face(k){
   const mouth = ["M10 19.5 Q16 26 22 19.5","M11 20.5 Q16 24 21 20.5","M11 21.5 L21 21.5","M11 22.5 Q16 20 21 22.5","M10.5 23.5 Q16 18.5 21.5 23.5","M11 24 Q16 17.5 21 24 Z"][k];
   const brows = k >= 4 ? `<path d="M9 10.5 L13.5 12.2 M23 10.5 L18.5 12.2"/>` : "";
@@ -259,7 +285,8 @@ function firstOpenStep(e){
   if (e.done) return nSteps() - 1;
   if (!hasContent(e)) return 0;
   const i = stepsOf(e).findIndex(s => e.ratings?.[s.id] == null);
-  return i < 0 ? nSteps() - 1 : i + 1;
+  if (i >= 0) return i + 1;
+  return hasFeel(e) ? nSteps() - 1 : nSteps() - 2;
 }
 function pickCurrent(){
   const open = entries.filter(e => !e.done && hasContent(e)).sort((a,b) => b.updatedAt - a.updatedAt)[0];
@@ -291,11 +318,22 @@ function renderLog(){
         ${Array.from({length:11}, (_,i) => 10 - i).map(n => `<button class="vn ${r===n?"on":""}" data-v="${n}" style="--c:${color(n)};grid-row:${11-n}" aria-label="${n}"><span class="num">${n}</span><span class="fill"></span></button>`).join("")}
         ${LEVELS.map(([t,b,lab,f]) => `<div class="vf" style="grid-row:${11-t} / span ${t-b+1}">${face(f)}<span>${lab}</span></div>`).join("")}
       </div>`;
+  } else if (step === last - 1){
+    const f = cur.feel = feelOf(cur), body_ = f.where.includes("body"), th = f.where.includes("thoughts");
+    body = `<p class="eyebrow">One more question</p><h2 class="q">${who ? `Where does ${esc(who)} notice the anxiety?` : "Where do you notice the anxiety?"}</h2>
+      <div class="where">${WHERE.map(([id, ic, t, d]) => `<button class="wo ${f.where.includes(id)?"on":""}" data-where="${id}" aria-pressed="${f.where.includes(id)}"><span class="wi">${ic}</span>${t}<small>${d}</small></button>`).join("")}</div>
+      ${body_ ? `<label class="lbl">What does it feel like? <span style="font-weight:400">(tap all that fit)</span></label>
+        <div class="chips" style="margin:0 0 14px">${SENSATIONS.map(([id, ic, t]) => `<button class="chip ${f.body.includes(id)?"on":""}" data-sens="${id}">${ic} ${t}</button>`).join("")}</div>` : ""}
+      <label class="lbl" for="feelnote">${th && !body_ ? "What are the worried thoughts?" : body_ && !th ? "Anything else about how it feels?" : "Tell more"} <span style="font-weight:400">(optional)</span></label>
+      <textarea id="feelnote" placeholder="${th ? "e.g. “What if I throw up?”" : "e.g. Butterflies when we parked"}" maxlength="1000">${esc(f.note)}</textarea>
+      <button class="primary" id="next" style="width:100%;margin-top:14px">Next ›</button>`;
   } else {
+    const ft = feelText(cur);
     body = `<p class="eyebrow">${cur.done ? "Editing a saved entry" : "Almost done"}</p><h2 class="q">Anything to note?</h2>
       <div class="sumdots">${steps.map((s, i) => { const x = cur.ratings[s.id];
         return `<button class="sd" data-goto="${i+1}"><span class="dot ${x==null?"none":""}" style="${x!=null?`background:${color(x)}`:""}">${x ?? "–"}</span><span>${esc(s.short)}</span></button>`; }).join("")}</div>
       <p class="hint" style="margin:2px 0 12px">Tap a number to change it.</p>
+      <button class="feelsum" data-goto="${last - 1}">${ft ? `📍 ${esc(ft)} · <u>change</u>` : "📍 <u>Add where the anxiety is</u>"}</button>
       <textarea id="notes" placeholder="What helped? What was hard?" maxlength="2000">${esc(cur.notes)}</textarea>
       <button class="primary" id="finish" style="width:100%;margin-top:14px">${cur.done ? "Save changes" : "Finish & save"}</button>`;
   }
@@ -324,6 +362,17 @@ $("#v-log").addEventListener("click", ev => {
     clearTimeout(go._t); go._t = setTimeout(() => go(cur.done ? nSteps() - 1 : step + 1), 280);
     return;
   }
+  const wo = ev.target.closest("[data-where]"), sens = ev.target.closest("[data-sens]");
+  if (wo || sens){
+    const f = cur.feel = feelOf(cur), list = wo ? f.where : f.body, id = wo ? wo.dataset.where : sens.dataset.sens;
+    const i = list.indexOf(id); i < 0 ? list.push(id) : list.splice(i, 1);
+    if (wo && id === "body" && i >= 0) f.body = []; // un-picking "body" clears its sensations
+    if (hasContent(cur) || cur.done) upsert(cur);
+    renderLog();
+    return;
+  }
+  const fs = ev.target.closest(".feelsum");
+  if (fs){ go(+fs.dataset.goto); return; }
   const chip = ev.target.closest(".chip");
   if (chip){ cur.exposure = chip.dataset.name; upsert(cur); go(1); return; }
   const sd = ev.target.closest(".sd");
@@ -344,6 +393,7 @@ $("#v-log").addEventListener("input", ev => {
   const t = ev.target;
   if (t.id === "exp") cur.exposure = t.value;
   else if (t.id === "notes") cur.notes = t.value;
+  else if (t.id === "feelnote") (cur.feel = feelOf(cur)).note = t.value;
   else if (t.id === "dt") cur.date = t.value || nowLocal();
   else return;
   clearTimeout(typeT); typeT = setTimeout(() => { if (hasContent(cur) || cur.done) upsert(cur); }, 400);
@@ -446,6 +496,8 @@ function renderHistory(){
         ${e.done ? "" : `<span class="badge">in progress</span>`}</div>
       <div class="dots">${stepsOf(e).map(s => { const x = e.ratings?.[s.id];
         return `<span class="dcol">${x == null ? `<span class="dot none">–</span>` : `<span class="dot" style="background:${color(x)}">${x}</span>`}${esc(s.short)}</span>`; }).join("")}</div>
+      ${feelText(e) ? `<p class="feel">📍 ${esc(feelText(e))}</p>` : ""}
+      ${feelOf(e).note.trim() ? `<p class="note">${esc(feelOf(e).note)}</p>` : ""}
       ${e.notes ? `<p class="note">${esc(e.notes)}</p>` : ""}
       <div class="h-actions"><button class="link" data-edit="${e.id}">Edit</button><button class="link del" data-del="${e.id}">Delete</button></div>
     </div>`).join("");
@@ -565,10 +617,10 @@ $("#importfile").addEventListener("change", async ev => {
 });
 function toCSV(){
   const q = s => `"${String(s ?? "").replace(/"/g, '""')}"`;
-  const rows = [["Date","Exposure","Step","Rating (0-10)","Peak for outing","Notes","Status"].map(q).join(",")];
+  const rows = [["Date","Exposure","Step","Rating (0-10)","Peak for outing","Where anxiety was","About the anxiety","Notes","Status"].map(q).join(",")];
   entries.filter(hasContent).sort(byDate).forEach(e => {
     const pk = peak(e);
-    stepsOf(e).forEach((s, i) => rows.push([e.date.replace("T"," "), e.exposure, s.label, e.ratings?.[s.id] ?? "", pk ?? "", i === 0 ? e.notes : "", e.done ? "done" : "in progress"].map(q).join(",")));
+    stepsOf(e).forEach((s, i) => rows.push([e.date.replace("T"," "), e.exposure, s.label, e.ratings?.[s.id] ?? "", pk ?? "", i === 0 ? feelText(e) : "", i === 0 ? feelOf(e).note : "", i === 0 ? e.notes : "", e.done ? "done" : "in progress"].map(q).join(",")));
   });
   return rows.join("\n");
 }
