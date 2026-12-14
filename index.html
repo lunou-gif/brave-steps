@@ -179,7 +179,7 @@
 
 <script>
 /* ===== Config ===== */
-const VERSION = "0.4 beta";
+const VERSION = "0.4.1 beta";
 const FEEDBACK_URL = "https://docs.google.com/forms/d/e/1FAIpQLSeGbxYAHKDkD27WCWemCJt0ZBQKTZfSz5uq3YVYqDuP73hznA/viewform"; // ← paste your feedback form link here (e.g. a Google Form)
 // Pro waitlist form. Use a Google Form "pre-filled link" and put {variant}, {price} and {features}
 // where the answers go, e.g. ...viewform?usp=pp_url&entry.111={variant}&entry.222={price}&entry.333={features}
@@ -187,6 +187,9 @@ const PRO_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdcgHeQjcizUrrswq
 // Anonymous counting via GoatCounter. Leave "" to turn ALL counting off.
 // Example: "https://YOURCODE.goatcounter.com/count"
 // Sends ONLY event names (e.g. "open", "log-done", "pro-view-A"), never entries, names, ratings or notes.
+// Donation link (PayPal). Leave "" to hide the "Support Brave Steps" card.
+const DONATE_URL = "https://www.paypal.com/ncp/payment/ETF8MDRRYYFRJ";
+const DONATE_QR = "icons/donate-qr.png";
 const COUNT_URL = "https://bravesteps.goatcounter.com/count";
 const PRICES = { A: { month: "$4.99", year: "$39" }, B: { month: "$7.99", year: "$59" } };
 const PRO_FEATURES = [
@@ -551,6 +554,13 @@ function renderSettings(){
         <input type="checkbox" id="tog-count" ${settings.countOff ? "" : "checked"}></label>
       <label class="tog"><span><b>Share a weekly usage summary</b><br><span class="small">Once a week: roughly how many outings you logged (e.g. “3–5”), and whether you customized steps. Never what you logged. Off unless you turn it on.</span></span>
         <input type="checkbox" id="tog-usage" ${settings.shareUsage ? "checked" : ""}></label>
+    </div>` : ""}
+    ${DONATE_URL ? `<div class="card">
+      <h2>💛 Support Brave Steps</h2>
+      <p style="font-size:14px;margin:0 0 12px"><b>Hi there!</b> 👋 I'm an independent developer, and I build and improve Brave Steps on my own. If the app has helped your family and you'd like to support it, you can donate here. Any amount helps. Thank you!</p>
+      <a class="primary" style="display:block;text-align:center;text-decoration:none" href="${esc(DONATE_URL)}" target="_blank" rel="noopener">Donate with PayPal</a>
+      ${DONATE_QR ? `<details style="margin-top:10px;text-align:center"><summary class="small" style="cursor:pointer">Show QR code (to donate from another phone)</summary>
+        <img src="${esc(DONATE_QR)}" alt="QR code for the PayPal donation page" width="180" height="180" style="margin-top:10px;border-radius:8px;background:#fff"></details>` : ""}
     </div>` : ""}
     <div class="card about">
       <h2>About this beta</h2>
